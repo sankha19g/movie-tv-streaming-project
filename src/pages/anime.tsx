@@ -1,113 +1,193 @@
 import { useEffect, useState } from "react"
-import { getTopAnime, type Anime } from "@/services/anime"
+import { Link } from "react-router-dom"
+import { 
+  getTopAnime, 
+  getSeasonNow, 
+  getActionAnime, 
+  getComedyAnime, 
+  getRomanceAnime, 
+  getShonenAnime, 
+  type Anime 
+} from "@/services/anime"
 import { AnimeHeroBanner } from "@/components/animeherobanner"
-import { getSeasonNow } from "@/services/anime"
-
+import { styles } from "@/styles/common"
 
 const AnimePage = () => {
-
   const [anime, setAnime] = useState<Anime[]>([])
   const [SeasonNow, setSeasonNow] = useState<Anime[]>([])
+  const [actionAnime, setActionAnime] = useState<Anime[]>([])
+  const [comedyAnime, setComedyAnime] = useState<Anime[]>([])
+  const [romanceAnime, setRomanceAnime] = useState<Anime[]>([])
+  const [shonenAnime, setShonenAnime] = useState<Anime[]>([])
+
   useEffect(() => {
+    let isMounted = true
+    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
     async function fetchAnime() {
+      try {
+        const data = await getTopAnime()
+        if (isMounted) setAnime(data || [])
+        await delay(500)
 
-      const data = await getTopAnime()
-      setAnime(data)
+        const seasonnow = await getSeasonNow()
+        if (isMounted) setSeasonNow(seasonnow || [])
+        await delay(500)
 
-      const seasonnow =await getSeasonNow()
-      setSeasonNow(seasonnow)
+        const actionData = await getActionAnime()
+        if (isMounted) setActionAnime(actionData || [])
+        await delay(500)
+
+        const comedyData = await getComedyAnime()
+        if (isMounted) setComedyAnime(comedyData || [])
+        await delay(500)
+
+        const romanceData = await getRomanceAnime()
+        if (isMounted) setRomanceAnime(romanceData || [])
+        await delay(500)
+
+        const shonenData = await getShonenAnime()
+        if (isMounted) setShonenAnime(shonenData || [])
+      } catch (error) {
+        console.error("Failed to fetch anime:", error)
+      }
     }
 
     fetchAnime()
 
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   return (
-
     <div className="min-h-screen bg-black pt-24 text-white">
-
       {/* Hero Banner */}
       <AnimeHeroBanner />
 
-      {/* Anime List */}
-      <div className="px-5">
-
-        <h2 className="mb-6 text-3xl font-bold">
-          Top Anime
-        </h2>
-
-        <div className="flex gap-5 overflow-x-auto pb-5">
-
-          {anime.map((show) => (
-
-            <div
-              key={show.mal_id}
-              className="min-w-[200px] rounded-xl bg-zinc-900 p-3 transition hover:scale-105"
-            >
-
-              <img
-                src={show.images.jpg.large_image_url}
-                alt={show.title}
-                className="mb-3 h-72 w-full rounded-lg object-cover"
-              />
-
-              <h3 className="line-clamp-1 text-lg font-semibold">
-                {show.title}
-              </h3>
-
-              <p className="mt-1 text-sm text-zinc-400 line-clamp-3">
-                {show.synopsis}
-              </p>
-
-              <p className="mt-3 text-yellow-400">
-                ⭐ {show.score}
-              </p>
-
-            </div>
-
-          ))}
-
+      {/* Anime Rows */}
+      <div className="px-5 pb-16 w-full space-y-10">
+        
+        {/* Top Anime */}
+        <div>
+          <h1 className={styles.sectionHeading}>Top Anime</h1>
+          <div className={styles.moviecardsection}>
+            {anime.map((show) => (
+              <div key={show.mal_id} className={styles.moviecardid}>
+                <Link to={`/anime/${show.mal_id}`}>
+                  <img
+                    src={show.images.jpg.large_image_url}
+                    alt={show.title}
+                    className={styles.moviecardimg}
+                  />
+                </Link>
+                <h3 className={styles.moviecardtitle}>{show.title}</h3>
+                <p className={styles.moviecardscore}>⭐ {show.score}</p>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="px-5">
 
-        <h2 className="mb-6 text-3xl font-bold">
-          This Season
-        </h2>
-
-        <div className="flex gap-5 overflow-x-auto pb-5">
-
-          {SeasonNow.map((show) => (
-
-            <div
-              key={show.mal_id}
-              className="min-w-[200px] rounded-xl bg-zinc-900 p-3 transition hover:scale-105"
-            >
-
-              <img
-                src={show.images.jpg.large_image_url}
-                alt={show.title}
-                className="mb-3 h-72 w-full rounded-lg object-cover"
-              />
-
-              <h3 className="line-clamp-1 text-lg font-semibold">
-                {show.title}
-              </h3>
-
-              <p className="mt-1 text-sm text-zinc-400 line-clamp-3">
-                {show.synopsis}
-              </p>
-
-              <p className="mt-3 text-yellow-400">
-                ⭐ {show.score}
-              </p>
-
-            </div>
-
-          ))}
-
+        {/* This Season */}
+        <div>
+          <h1 className={styles.sectionHeading}>This Season</h1>
+          <div className={styles.moviecardsection}>
+            {SeasonNow.map((show) => (
+              <div key={show.mal_id} className={styles.moviecardid}>
+                <Link to={`/anime/${show.mal_id}`}>
+                  <img
+                    src={show.images.jpg.large_image_url}
+                    alt={show.title}
+                    className={styles.moviecardimg}
+                  />
+                </Link>
+                <h3 className={styles.moviecardtitle}>{show.title}</h3>
+                <p className={styles.moviecardscore}>⭐ {show.score}</p>
+              </div>
+            ))}
+          </div>
         </div>
+
+        {/* Action Anime */}
+        <div>
+          <h1 className={styles.sectionHeading}>Action Anime</h1>
+          <div className={styles.moviecardsection}>
+            {actionAnime.map((show) => (
+              <div key={show.mal_id} className={styles.moviecardid}>
+                <Link to={`/anime/${show.mal_id}`}>
+                  <img
+                    src={show.images.jpg.large_image_url}
+                    alt={show.title}
+                    className={styles.moviecardimg}
+                  />
+                </Link>
+                <h3 className={styles.moviecardtitle}>{show.title}</h3>
+                <p className={styles.moviecardscore}>⭐ {show.score}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Shonen Demographic */}
+        <div>
+          <h1 className={styles.sectionHeading}>Shonen Demographics</h1>
+          <div className={styles.moviecardsection}>
+            {shonenAnime.map((show) => (
+              <div key={show.mal_id} className={styles.moviecardid}>
+                <Link to={`/anime/${show.mal_id}`}>
+                  <img
+                    src={show.images.jpg.large_image_url}
+                    alt={show.title}
+                    className={styles.moviecardimg}
+                  />
+                </Link>
+                <h3 className={styles.moviecardtitle}>{show.title}</h3>
+                <p className={styles.moviecardscore}>⭐ {show.score}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Romance Anime */}
+        <div>
+          <h1 className={styles.sectionHeading}>Romance Anime</h1>
+          <div className={styles.moviecardsection}>
+            {romanceAnime.map((show) => (
+              <div key={show.mal_id} className={styles.moviecardid}>
+                <Link to={`/anime/${show.mal_id}`}>
+                  <img
+                    src={show.images.jpg.large_image_url}
+                    alt={show.title}
+                    className={styles.moviecardimg}
+                  />
+                </Link>
+                <h3 className={styles.moviecardtitle}>{show.title}</h3>
+                <p className={styles.moviecardscore}>⭐ {show.score}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Comedy Anime */}
+        <div>
+          <h1 className={styles.sectionHeading}>Comedy Anime</h1>
+          <div className={styles.moviecardsection}>
+            {comedyAnime.map((show) => (
+              <div key={show.mal_id} className={styles.moviecardid}>
+                <Link to={`/anime/${show.mal_id}`}>
+                  <img
+                    src={show.images.jpg.large_image_url}
+                    alt={show.title}
+                    className={styles.moviecardimg}
+                  />
+                </Link>
+                <h3 className={styles.moviecardtitle}>{show.title}</h3>
+                <p className={styles.moviecardscore}>⭐ {show.score}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
       </div>
     </div>
   )
