@@ -85,29 +85,29 @@ export function AnimeHeroBanner() {
 
   return (
     <div
-      className="relative mx-5 mb-10 h-[500px] overflow-hidden rounded-2xl bg-cover bg-center transition-all duration-700"
+      className="relative mx-3 mb-6 h-[340px] overflow-hidden rounded-2xl bg-cover bg-center transition-all duration-700 sm:mx-5 sm:mb-10 sm:h-[420px] md:h-[500px]"
       style={{
         backgroundImage: `url(${currentBanner.image})`
       }}
     >
       {/* Dark Overlay */}
       <div className="absolute inset-0 bg-black/40" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
 
       {/* Content */}
-      <div className="relative z-10 flex h-full flex-col justify-end p-10">
-        <div className="flex flex-row gap-2 items-center ">
-          <Button variant="outline" className="w-30 my-3 hover:bg-red-500">
+      <div className="relative z-10 flex h-full flex-col justify-end p-5 sm:p-8 md:p-10">
+        <div className="flex flex-row items-center gap-2">
+          <Button variant="outline" className="my-2 sm:my-3 hover:bg-red-500">
             Watch Now <CirclePlay />
           </Button>
-          <Bookmark />
+          <Bookmark className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
         </div>
 
-        <h1 className="mb-4 max-w-2xl text-5xl font-bold text-white">
+        <h1 className="mb-2 max-w-2xl text-2xl font-bold text-white sm:mb-4 sm:text-4xl md:text-5xl">
           {currentBanner.title}
         </h1>
 
-        <p className="max-w-2xl text-lg text-zinc-300 line-clamp-4">
+        <p className="line-clamp-2 max-w-2xl text-sm text-zinc-300 sm:line-clamp-4 sm:text-base md:text-lg">
           {currentBanner.synopsis}
         </p>
       </div>

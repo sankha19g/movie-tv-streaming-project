@@ -1,55 +1,66 @@
 import { useEffect, useState } from "react"
-import { Link } from "react-router-dom"
-import { 
-  getTopAnime, 
-  getSeasonNow, 
-  getActionAnime, 
-  getComedyAnime, 
-  getRomanceAnime, 
-  getShonenAnime, 
-  type Anime 
+import {
+  getTopAnime,
+  getSeasonNow,
+  getActionAnime,
+  getComedyAnime,
+  getRomanceAnime,
+  getShonenAnime,
+  type Anime,
 } from "@/services/anime"
 import { AnimeHeroBanner } from "@/components/animeherobanner"
-import { styles } from "@/styles/common"
+import { MediaRow, type MediaRowItem } from "@/components/MediaRow"
+
+const mapAnime = (items: Anime[]): MediaRowItem[] =>
+  items.map((show) => ({
+    id: show.mal_id,
+    title: show.title,
+    image: show.images.jpg.large_image_url,
+    score: show.score,
+    href: `/anime/${show.mal_id}`,
+  }))
 
 const AnimePage = () => {
   const [anime, setAnime] = useState<Anime[]>([])
-  const [SeasonNow, setSeasonNow] = useState<Anime[]>([])
+  const [seasonNow, setSeasonNow] = useState<Anime[]>([])
   const [actionAnime, setActionAnime] = useState<Anime[]>([])
   const [comedyAnime, setComedyAnime] = useState<Anime[]>([])
   const [romanceAnime, setRomanceAnime] = useState<Anime[]>([])
   const [shonenAnime, setShonenAnime] = useState<Anime[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let isMounted = true
-    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
     async function fetchAnime() {
       try {
-        const data = await getTopAnime()
-        if (isMounted) setAnime(data || [])
-        await delay(500)
+        const [
+          topData,
+          seasonData,
+          actionData,
+          comedyData,
+          romanceData,
+          shonenData,
+        ] = await Promise.all([
+          getTopAnime(),
+          getSeasonNow(),
+          getActionAnime(),
+          getComedyAnime(),
+          getRomanceAnime(),
+          getShonenAnime(),
+        ])
 
-        const seasonnow = await getSeasonNow()
-        if (isMounted) setSeasonNow(seasonnow || [])
-        await delay(500)
-
-        const actionData = await getActionAnime()
-        if (isMounted) setActionAnime(actionData || [])
-        await delay(500)
-
-        const comedyData = await getComedyAnime()
-        if (isMounted) setComedyAnime(comedyData || [])
-        await delay(500)
-
-        const romanceData = await getRomanceAnime()
-        if (isMounted) setRomanceAnime(romanceData || [])
-        await delay(500)
-
-        const shonenData = await getShonenAnime()
-        if (isMounted) setShonenAnime(shonenData || [])
+        if (!isMounted) return
+        setAnime(topData || [])
+        setSeasonNow(seasonData || [])
+        setActionAnime(actionData || [])
+        setComedyAnime(comedyData || [])
+        setRomanceAnime(romanceData || [])
+        setShonenAnime(shonenData || [])
       } catch (error) {
         console.error("Failed to fetch anime:", error)
+      } finally {
+        if (isMounted) setLoading(false)
       }
     }
 
@@ -61,133 +72,48 @@ const AnimePage = () => {
   }, [])
 
   return (
-    <div className="min-h-screen bg-black pt-24 text-white">
+    <div className="min-h-screen bg-black pt-20 text-white sm:pt-24">
       {/* Hero Banner */}
       <AnimeHeroBanner />
 
       {/* Anime Rows */}
-      <div className="px-5 pb-16 w-full space-y-10">
-        
-        {/* Top Anime */}
-        <div>
-          <h1 className={styles.sectionHeading}>Top Anime</h1>
-          <div className={styles.moviecardsection}>
-            {anime.map((show) => (
-              <div key={show.mal_id} className={styles.moviecardid}>
-                <Link to={`/anime/${show.mal_id}`}>
-                  <img
-                    src={show.images.jpg.large_image_url}
-                    alt={show.title}
-                    className={styles.moviecardimg}
-                  />
-                </Link>
-                <h3 className={styles.moviecardtitle}>{show.title}</h3>
-                <p className={styles.moviecardscore}>⭐ {show.score}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* This Season */}
-        <div>
-          <h1 className={styles.sectionHeading}>This Season</h1>
-          <div className={styles.moviecardsection}>
-            {SeasonNow.map((show) => (
-              <div key={show.mal_id} className={styles.moviecardid}>
-                <Link to={`/anime/${show.mal_id}`}>
-                  <img
-                    src={show.images.jpg.large_image_url}
-                    alt={show.title}
-                    className={styles.moviecardimg}
-                  />
-                </Link>
-                <h3 className={styles.moviecardtitle}>{show.title}</h3>
-                <p className={styles.moviecardscore}>⭐ {show.score}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Action Anime */}
-        <div>
-          <h1 className={styles.sectionHeading}>Action Anime</h1>
-          <div className={styles.moviecardsection}>
-            {actionAnime.map((show) => (
-              <div key={show.mal_id} className={styles.moviecardid}>
-                <Link to={`/anime/${show.mal_id}`}>
-                  <img
-                    src={show.images.jpg.large_image_url}
-                    alt={show.title}
-                    className={styles.moviecardimg}
-                  />
-                </Link>
-                <h3 className={styles.moviecardtitle}>{show.title}</h3>
-                <p className={styles.moviecardscore}>⭐ {show.score}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Shonen Demographic */}
-        <div>
-          <h1 className={styles.sectionHeading}>Shonen Demographics</h1>
-          <div className={styles.moviecardsection}>
-            {shonenAnime.map((show) => (
-              <div key={show.mal_id} className={styles.moviecardid}>
-                <Link to={`/anime/${show.mal_id}`}>
-                  <img
-                    src={show.images.jpg.large_image_url}
-                    alt={show.title}
-                    className={styles.moviecardimg}
-                  />
-                </Link>
-                <h3 className={styles.moviecardtitle}>{show.title}</h3>
-                <p className={styles.moviecardscore}>⭐ {show.score}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Romance Anime */}
-        <div>
-          <h1 className={styles.sectionHeading}>Romance Anime</h1>
-          <div className={styles.moviecardsection}>
-            {romanceAnime.map((show) => (
-              <div key={show.mal_id} className={styles.moviecardid}>
-                <Link to={`/anime/${show.mal_id}`}>
-                  <img
-                    src={show.images.jpg.large_image_url}
-                    alt={show.title}
-                    className={styles.moviecardimg}
-                  />
-                </Link>
-                <h3 className={styles.moviecardtitle}>{show.title}</h3>
-                <p className={styles.moviecardscore}>⭐ {show.score}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Comedy Anime */}
-        <div>
-          <h1 className={styles.sectionHeading}>Comedy Anime</h1>
-          <div className={styles.moviecardsection}>
-            {comedyAnime.map((show) => (
-              <div key={show.mal_id} className={styles.moviecardid}>
-                <Link to={`/anime/${show.mal_id}`}>
-                  <img
-                    src={show.images.jpg.large_image_url}
-                    alt={show.title}
-                    className={styles.moviecardimg}
-                  />
-                </Link>
-                <h3 className={styles.moviecardtitle}>{show.title}</h3>
-                <p className={styles.moviecardscore}>⭐ {show.score}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
+      <div className="w-full space-y-4 px-3 pb-12 sm:space-y-6 sm:px-5 sm:pb-16">
+        <MediaRow
+          heading="Top Anime"
+          items={mapAnime(anime)}
+          loading={loading}
+          emptyMessage="Unable to load Top Anime right now."
+        />
+        <MediaRow
+          heading="This Season"
+          items={mapAnime(seasonNow)}
+          loading={loading}
+          emptyMessage="Unable to load seasonal anime right now."
+        />
+        <MediaRow
+          heading="Action Anime"
+          items={mapAnime(actionAnime)}
+          loading={loading}
+          emptyMessage="Unable to load Action Anime right now."
+        />
+        <MediaRow
+          heading="Shonen Demographics"
+          items={mapAnime(shonenAnime)}
+          loading={loading}
+          emptyMessage="Unable to load Shonen Anime right now."
+        />
+        <MediaRow
+          heading="Romance Anime"
+          items={mapAnime(romanceAnime)}
+          loading={loading}
+          emptyMessage="Unable to load Romance Anime right now."
+        />
+        <MediaRow
+          heading="Comedy Anime"
+          items={mapAnime(comedyAnime)}
+          loading={loading}
+          emptyMessage="Unable to load Comedy Anime right now."
+        />
       </div>
     </div>
   )

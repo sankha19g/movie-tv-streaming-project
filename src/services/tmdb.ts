@@ -438,3 +438,44 @@ export async function getComedyMovies(): Promise<Movie[]> {
   const data = await response.json()
   return data.results
 }
+
+export interface SearchResult {
+  id: number
+  title: string
+  media_type: "movie" | "tv" | "anime"
+  poster: string
+  year: string
+  rating: number
+}
+
+/**
+ * Searches TMDB for movies and TV shows.
+ */
+export async function searchTMDB(query: string): Promise<SearchResult[]> {
+  if (!query.trim()) return []
+  try {
+    const response = await fetch(
+      `${BASE_URL}/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(query)}&page=1`
+    )
+    if (!response.ok) return []
+    const data = await response.json()
+    return (data.results || [])
+      .filter(
+        (item: any) =>
+          (item.media_type === "movie" || item.media_type === "tv") &&
+          item.poster_path
+      )
+      .slice(0, 8)
+      .map((item: any) => ({
+        id: item.id,
+        title: item.title || item.name || "Untitled",
+        media_type: item.media_type as "movie" | "tv",
+        poster: `https://image.tmdb.org/t/p/w200${item.poster_path}`,
+        year: (item.release_date || item.first_air_date || "").substring(0, 4),
+        rating: item.vote_average || 0,
+      }))
+  } catch (error) {
+    console.error("Error searching TMDB:", error)
+    return []
+  }
+}

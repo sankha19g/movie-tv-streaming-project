@@ -24,6 +24,7 @@ export interface Anime {
       large_image_url: string
     }
   }
+  cover_image?: string | null
   genres?: AnimeGenre[]
   aired?: {
     from?: string
@@ -71,7 +72,95 @@ export interface AnimeRelation {
     type: string
     name: string
     url: string
+    image_url?: string
   }[]
+}
+
+const KITSU_BASE = "https://kitsu.io/api/edge"
+const KITSU_HEADERS = {
+  Accept: "application/vnd.api+json",
+  "Content-Type": "application/vnd.api+json",
+}
+
+function mapKitsuAnime(item: any, included: any[] = []): Anime {
+  const attrs = item.attributes || {}
+  const rawRating = attrs.averageRating ? Number(attrs.averageRating) : 0
+  const score = Number.isFinite(rawRating) && rawRating > 0 ? rawRating / 10 : 0
+  const posterLarge =
+    attrs.posterImage?.large ||
+    attrs.posterImage?.original ||
+    attrs.posterImage?.medium ||
+    attrs.posterImage?.small ||
+    ""
+  const posterMedium =
+    attrs.posterImage?.medium ||
+    attrs.posterImage?.large ||
+    attrs.posterImage?.original ||
+    ""
+  const coverImage =
+    attrs.coverImage?.large || attrs.coverImage?.original || null
+
+  const genreRels: { id: string; type: string }[] =
+    item.relationships?.genres?.data || []
+  const genres: AnimeGenre[] = genreRels
+    .map((rel) => {
+      const match = included.find(
+        (inc) => inc.type === "genres" && inc.id === rel.id
+      )
+      if (!match) return null
+      return {
+        mal_id: Number(match.id) || 0,
+        type: "genre",
+        name: match.attributes?.name || "",
+        url: "",
+      }
+    })
+    .filter(Boolean) as AnimeGenre[]
+
+  return {
+    mal_id: Number(item.id),
+    title:
+      attrs.canonicalTitle ||
+      attrs.titles?.en ||
+      attrs.titles?.en_jp ||
+      "Unknown Anime",
+    synopsis: attrs.synopsis || attrs.description || "",
+    score,
+    images: {
+      jpg: {
+        image_url: posterMedium,
+        large_image_url: posterLarge,
+      },
+    },
+    cover_image: coverImage,
+    genres,
+    aired: {
+      from: attrs.startDate || undefined,
+    },
+    episodes: attrs.episodeCount || 0,
+    trailer: attrs.youtubeVideoId
+      ? `https://www.youtube.com/watch?v=${attrs.youtubeVideoId}`
+      : undefined,
+    studios: [],
+    rating: attrs.ageRating || attrs.ageRatingGuide || undefined,
+  }
+}
+
+async function fetchKitsuList(query: string): Promise<Anime[]> {
+  try {
+    const response = await fetch(`${KITSU_BASE}/anime?${query}`, {
+      headers: KITSU_HEADERS,
+    })
+    if (!response.ok) {
+      throw new Error(`Failed to fetch from Kitsu: ${response.status}`)
+    }
+    const data = await response.json()
+    if (!Array.isArray(data?.data)) return []
+    return data.data.map((item: any) => mapKitsuAnime(item, data.included || []))
+  } catch (error) {
+    console.error("Error fetching Kitsu anime list:", error)
+    return []
+  }
 }
 
 // ============================================================================
@@ -79,29 +168,17 @@ export interface AnimeRelation {
 // ============================================================================
 
 /**
- * Fetches the top anime list ranked by popularity/rating from Jikan API.
+ * Fetches the top anime list ranked by rating from Kitsu API.
  */
 export async function getTopAnime(): Promise<Anime[]> {
-  const response = await fetch(
-    "https://api.jikan.moe/v4/top/anime"
-  )
-
-  const data = await response.json()
-
-  return data.data
+  return fetchKitsuList("sort=-averageRating&page[limit]=20")
 }
 
 /**
- * Fetches the currently airing anime list for the current season.
+ * Fetches the currently airing anime list sorted by popularity from Kitsu API.
  */
 export async function getSeasonNow(): Promise<Anime[]> {
-  const response = await fetch(
-    "https://api.jikan.moe/v4/seasons/now"
-  )
-
-  const data = await response.json()
-
-  return data.data
+  return fetchKitsuList("filter[status]=current&sort=-userCount&page[limit]=20")
 }
 
 // ============================================================================
@@ -109,29 +186,58 @@ export async function getSeasonNow(): Promise<Anime[]> {
 // ============================================================================
 
 /**
- * Fetches full details for a specific Anime by its unique MyAnimeList (MAL) ID.
+ * Fetches full details for a specific Anime by its Kitsu ID.
  */
 export async function getAnimeDetails(id: number): Promise<Anime> {
-  const response = await fetch(
-    `https://api.jikan.moe/v4/anime/${id}/full`
-  )
-
+  const response = await fetch(`${KITSU_BASE}/anime/${id}?include=genres`, {
+    headers: KITSU_HEADERS,
+  })
+  if (!response.ok) {
+    throw new Error(`Failed to fetch anime details: ${response.status}`)
+  }
   const data = await response.json()
-
-  return data.data
+  return mapKitsuAnime(data.data, data.included || [])
 }
 
 /**
  * Fetches the characters list (including names, images, and roles) for a specific Anime.
  */
-export async function getAnimeCharacters(id: number): Promise<AnimeCharacter[]> {
+export async function getAnimeCharacters(
+  id: number
+): Promise<AnimeCharacter[]> {
   const response = await fetch(
-    `https://api.jikan.moe/v4/anime/${id}/characters`
+    `${KITSU_BASE}/anime/${id}/characters?include=character&page[limit]=12`,
+    { headers: KITSU_HEADERS }
   )
-
+  if (!response.ok) return []
   const data = await response.json()
+  const included: any[] = data.included || []
 
-  return data.data
+  return (data.data || [])
+    .map((entry: any) => {
+      const charRelId = entry.relationships?.character?.data?.id
+      const char = included.find(
+        (inc) => inc.type === "characters" && inc.id === charRelId
+      )
+      if (!char) return null
+      const attrs = char.attributes || {}
+      return {
+        character: {
+          mal_id: Number(char.id) || 0,
+          url: "",
+          images: {
+            jpg: {
+              image_url:
+                attrs.image?.original || attrs.image?.medium || "",
+            },
+          },
+          name: attrs.canonicalName || attrs.name || "Unknown",
+        },
+        role: entry.attributes?.role || "",
+        favorites: 0,
+      }
+    })
+    .filter(Boolean) as AnimeCharacter[]
 }
 
 /**
@@ -139,12 +245,28 @@ export async function getAnimeCharacters(id: number): Promise<AnimeCharacter[]> 
  */
 export async function getAnimeEpisodes(id: number): Promise<AnimeEpisode[]> {
   const response = await fetch(
-    `https://api.jikan.moe/v4/anime/${id}/episodes`
+    `${KITSU_BASE}/anime/${id}/episodes?page[limit]=20`,
+    { headers: KITSU_HEADERS }
   )
-
+  if (!response.ok) return []
   const data = await response.json()
 
-  return data.data
+  return (data.data || []).map((ep: any) => {
+    const attrs = ep.attributes || {}
+    const epNum = attrs.number || Number(ep.id) || 0
+    return {
+      mal_id: epNum,
+      url: "",
+      title: attrs.canonicalTitle || attrs.titles?.en_jp || `Episode ${epNum}`,
+      title_japanese: attrs.titles?.ja_jp || "",
+      title_romanji: attrs.titles?.en_jp || "",
+      duration: attrs.length || 0,
+      aired: attrs.airdate || "",
+      filler: false,
+      recap: false,
+      forum_url: "",
+    }
+  })
 }
 
 /**
@@ -152,12 +274,44 @@ export async function getAnimeEpisodes(id: number): Promise<AnimeEpisode[]> {
  */
 export async function getAnimeRelations(id: number): Promise<AnimeRelation[]> {
   const response = await fetch(
-    `https://api.jikan.moe/v4/anime/${id}/relations`
+    `${KITSU_BASE}/anime/${id}/media-relationships?include=destination&page[limit]=12`,
+    { headers: KITSU_HEADERS }
   )
-
+  if (!response.ok) return []
   const data = await response.json()
+  const included: any[] = data.included || []
 
-  return data.data
+  return (data.data || [])
+    .map((rel: any) => {
+      const destRel = rel.relationships?.destination?.data
+      if (!destRel) return null
+      const dest = included.find(
+        (inc) => inc.type === destRel.type && inc.id === destRel.id
+      )
+      if (!dest) return null
+      const attrs = dest.attributes || {}
+      return {
+        relation: rel.attributes?.role || "",
+        entry: [
+          {
+            mal_id: Number(dest.id) || 0,
+            type: dest.type || "anime",
+            name:
+              attrs.canonicalTitle ||
+              attrs.titles?.en ||
+              attrs.titles?.en_jp ||
+              "Related Title",
+            url: "",
+            image_url:
+              attrs.posterImage?.medium ||
+              attrs.posterImage?.large ||
+              attrs.posterImage?.original ||
+              "",
+          },
+        ],
+      }
+    })
+    .filter(Boolean) as AnimeRelation[]
 }
 
 // ============================================================================
@@ -165,47 +319,41 @@ export async function getAnimeRelations(id: number): Promise<AnimeRelation[]> {
 // ============================================================================
 
 /**
- * Fetches Action anime (Genre ID: 1) sorted by popularity.
+ * Fetches Action anime sorted by popularity.
  */
 export async function getActionAnime(): Promise<Anime[]> {
-  const response = await fetch(
-    "https://api.jikan.moe/v4/anime?genres=1&order_by=members&sort=desc"
-  )
-  const data = await response.json()
-  return data.data || []
+  return fetchKitsuList("filter[categories]=action&sort=-userCount&page[limit]=20")
 }
 
 /**
- * Fetches Comedy anime (Genre ID: 4) sorted by popularity.
+ * Fetches Comedy anime sorted by popularity.
  */
 export async function getComedyAnime(): Promise<Anime[]> {
-  const response = await fetch(
-    "https://api.jikan.moe/v4/anime?genres=4&order_by=members&sort=desc"
-  )
-  const data = await response.json()
-  return data.data || []
+  return fetchKitsuList("filter[categories]=comedy&sort=-userCount&page[limit]=20")
 }
 
 /**
- * Fetches Romance anime (Genre ID: 22) sorted by popularity.
+ * Fetches Romance anime sorted by popularity.
  */
 export async function getRomanceAnime(): Promise<Anime[]> {
-  const response = await fetch(
-    "https://api.jikan.moe/v4/anime?genres=22&order_by=members&sort=desc"
-  )
-  const data = await response.json()
-  return data.data || []
+  return fetchKitsuList("filter[categories]=romance&sort=-userCount&page[limit]=20")
 }
 
 /**
- * Fetches Shonen anime (Demographic ID: 27) sorted by popularity.
+ * Fetches Shonen anime sorted by popularity.
  */
 export async function getShonenAnime(): Promise<Anime[]> {
-  const response = await fetch(
-    "https://api.jikan.moe/v4/anime?genres=27&order_by=members&sort=desc"
+  return fetchKitsuList("filter[categories]=shounen&sort=-userCount&page[limit]=20")
+}
+
+/**
+ * Searches anime on Kitsu API by text query.
+ */
+export async function searchAnime(query: string): Promise<Anime[]> {
+  if (!query.trim()) return []
+  return fetchKitsuList(
+    `filter[text]=${encodeURIComponent(query)}&page[limit]=6`
   )
-  const data = await response.json()
-  return data.data || []
 }
 
 // ============================================================================
@@ -226,13 +374,8 @@ export interface KitsuAnimeBanner {
 export async function getKitsuAnimeBanners(): Promise<KitsuAnimeBanner[]> {
   try {
     const response = await fetch(
-      "https://kitsu.io/api/edge/anime?sort=-userCount&page[limit]=15",
-      {
-        headers: {
-          "Accept": "application/vnd.api+json",
-          "Content-Type": "application/vnd.api+json"
-        }
-      }
+      `${KITSU_BASE}/anime?sort=-userCount&page[limit]=15`,
+      { headers: KITSU_HEADERS }
     )
     if (!response.ok) {
       throw new Error(`Failed to fetch from Kitsu: ${response.status}`)
@@ -243,14 +386,22 @@ export async function getKitsuAnimeBanners(): Promise<KitsuAnimeBanner[]> {
     if (data && data.data) {
       for (const item of data.data) {
         const attrs = item.attributes
-        // We only want items that actually have a high quality cover image/banner
-        if (attrs && attrs.coverImage && (attrs.coverImage.large || attrs.coverImage.original)) {
+        if (
+          attrs &&
+          attrs.coverImage &&
+          (attrs.coverImage.large || attrs.coverImage.original)
+        ) {
           results.push({
             id: item.id,
-            title: attrs.canonicalTitle || attrs.titles?.en || attrs.titles?.en_jp || "Unknown Anime",
+            title:
+              attrs.canonicalTitle ||
+              attrs.titles?.en ||
+              attrs.titles?.en_jp ||
+              "Unknown Anime",
             synopsis: attrs.synopsis || attrs.description || "",
             coverImage: attrs.coverImage.large || attrs.coverImage.original,
-            posterImage: attrs.posterImage?.medium || attrs.posterImage?.original || ""
+            posterImage:
+              attrs.posterImage?.medium || attrs.posterImage?.original || "",
           })
         }
       }
@@ -265,16 +416,13 @@ export async function getKitsuAnimeBanners(): Promise<KitsuAnimeBanner[]> {
 /**
  * Fetches the banner/cover image for a specific anime from Kitsu API using its title.
  */
-export async function getKitsuAnimeBannerByTitle(title: string): Promise<string | null> {
+export async function getKitsuAnimeBannerByTitle(
+  title: string
+): Promise<string | null> {
   try {
     const response = await fetch(
-      `https://kitsu.io/api/edge/anime?filter[text]=${encodeURIComponent(title)}&page[limit]=1`,
-      {
-        headers: {
-          "Accept": "application/vnd.api+json",
-          "Content-Type": "application/vnd.api+json"
-        }
-      }
+      `${KITSU_BASE}/anime?filter[text]=${encodeURIComponent(title)}&page[limit]=1`,
+      { headers: KITSU_HEADERS }
     )
     if (!response.ok) {
       throw new Error(`Failed to fetch from Kitsu: ${response.status}`)

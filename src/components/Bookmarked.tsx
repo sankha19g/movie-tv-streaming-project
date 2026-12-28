@@ -17,7 +17,7 @@ const Bookmarked = ({ message = "Bookmarked Successfully", onClose }: Bookmarked
   }, [onClose])
 
   return (
-    <div className="fixed top-24 right-6 z-[9999] flex items-center gap-3 bg-zinc-900/95 backdrop-blur-md text-white border border-green-500/30 px-6 py-4 rounded-xl shadow-2xl shadow-green-500/10 transition-all duration-300 ease-out animate-in slide-in-from-top-4 fade-in">
+    <div className="fixed top-20 left-4 right-4 sm:top-24 sm:left-auto sm:right-6 z-[9999] flex items-center gap-3 bg-zinc-900/95 backdrop-blur-md text-white border border-green-500/30 px-4 sm:px-6 py-3 sm:py-4 rounded-xl shadow-2xl shadow-green-500/10 transition-all duration-300 ease-out animate-in slide-in-from-top-4 fade-in">
       <div className="p-1.5 rounded-lg bg-green-500/10 text-green-500">
         <Bookmark className="h-4 w-4 fill-current" />
       </div>

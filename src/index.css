@@ -128,3 +128,12 @@
     @apply font-sans;
     }
 }
+
+/* Hide horizontal/vertical scrollbars on media rows */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

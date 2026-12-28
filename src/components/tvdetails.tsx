@@ -16,7 +16,7 @@ export default function SeriesDetails() {
   const [characters, setCharacters] = useState<any[]>([])
   const [ageRating, setAgeRating] = useState<string>("")
   const [episodesList, setEpisodesList] = useState<any[]>([])
-  const [relations, setRelations] = useState<any[]>([])
+  const [recommendations, setRecommendations] = useState<any[]>([])
 
   useEffect(() => {
     async function fetchTVData() {
@@ -73,15 +73,19 @@ export default function SeriesDetails() {
       // Fetch TV recommendations
       try {
         const recommendationsData = await getTVRecommendations(tvId)
-        const recList = (recommendationsData.results || []).slice(0, 8).map((show: any) => ({
-          type: "Recommended",
-          title: show.name || "",
-          image_url: show.poster_path ? `https://image.tmdb.org/t/p/original${show.poster_path}` : ""
-        }))
-        setRelations(recList)
+        const recList = (recommendationsData.results || [])
+          .filter((show: any) => show.poster_path)
+          .slice(0, 12)
+          .map((show: any) => ({
+            type: "Recommended",
+            title: show.name || "",
+            image_url: `https://image.tmdb.org/t/p/w500${show.poster_path}`,
+            href: `/tv/${show.id}`
+          }))
+        setRecommendations(recList)
       } catch (error) {
         console.error("Error fetching TV recommendations:", error)
-        setRelations([])
+        setRecommendations([])
       }
     }
 
@@ -116,7 +120,7 @@ export default function SeriesDetails() {
       age_rating={ageRating}
       characters={characters}
       episodes_list={episodesList}
-      relations={relations}
+      recommendations={recommendations}
       trailer={trailerUrl}
       studio={studioName}
     />

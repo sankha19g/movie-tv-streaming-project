@@ -16,6 +16,7 @@ export default function MovieDetails() {
   const [characters, setCharacters] = useState<any[]>([])
   const [ageRating, setAgeRating] = useState<string>("")
   const [relations, setRelations] = useState<any[]>([])
+  const [recommendations, setRecommendations] = useState<any[]>([])
 
   useEffect(() => {
     async function fetchMovieData() {
@@ -35,7 +36,8 @@ export default function MovieDetails() {
               .map((part: any) => ({
                 type: "Sequel/Prequel",
                 title: part.title || "",
-                image_url: part.poster_path ? `https://image.tmdb.org/t/p/original${part.poster_path}` : ""
+                image_url: part.poster_path ? `https://image.tmdb.org/t/p/w500${part.poster_path}` : "",
+                href: `/movie/${part.id}`
               }))
             setRelations(collectionRels)
           } catch (err) {
@@ -43,20 +45,25 @@ export default function MovieDetails() {
             setRelations([])
           }
         } else {
-          try {
-            const recommendationsData = await getMovieRecommendations(movieId)
-            const collectionRels = (recommendationsData.results || [])
-              .slice(0, 8)
-              .map((part: any) => ({
-                type: "Recommended",
-                title: part.title || "",
-                image_url: part.poster_path ? `https://image.tmdb.org/t/p/original${part.poster_path}` : ""
-              }))
-            setRelations(collectionRels)
-          } catch (err) {
-            console.error("Error fetching movie recommendations:", err)
-            setRelations([])
-          }
+          setRelations([])
+        }
+
+        // Always fetch recommendations separately for the Recommended row
+        try {
+          const recommendationsData = await getMovieRecommendations(movieId)
+          const recList = (recommendationsData.results || [])
+            .filter((part: any) => part.poster_path)
+            .slice(0, 12)
+            .map((part: any) => ({
+              type: "Recommended",
+              title: part.title || "",
+              image_url: `https://image.tmdb.org/t/p/w500${part.poster_path}`,
+              href: `/movie/${part.id}`
+            }))
+          setRecommendations(recList)
+        } catch (err) {
+          console.error("Error fetching movie recommendations:", err)
+          setRecommendations([])
         }
       } catch (error) {
         console.error("Error fetching movie details:", error)
@@ -132,6 +139,7 @@ export default function MovieDetails() {
       age_rating={ageRating}
       characters={characters}
       relations={relations}
+      recommendations={recommendations}
       trailer={trailerUrl}
       studio={studioName}
     />
